@@ -1,0 +1,792 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>I Love You — 3D Love World</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    html, body {
+      background: #000;
+      color: #fff;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans", sans-serif;
+      overflow: hidden;
+      width: 100%;
+      height: 100%;
+      height: 100dvh;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      cursor: grab;
+      touch-action: none;
+    }
+
+    canvas:active {
+      cursor: grabbing;
+    }
+
+    .top-bar {
+      position: fixed;
+      top: calc(10px + env(safe-area-inset-top));
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      align-items: center;
+      gap: 6px;
+      z-index: 12;
+      width: min(94vw, 680px);
+    }
+
+    .hud {
+      position: fixed;
+      bottom: calc(12px + env(safe-area-inset-bottom));
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 7px;
+      pointer-events: none;
+      z-index: 10;
+      width: min(94vw, 720px);
+    }
+
+    .caption {
+      font-size: clamp(11px, 3.2vw, 13px);
+      line-height: 1.35;
+      letter-spacing: 0.04em;
+      color: rgba(255, 198, 220, 0.92);
+      text-shadow: 0 0 14px rgba(255, 80, 135, 0.5);
+      text-align: center;
+      max-width: 100%;
+    }
+
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 6px;
+      pointer-events: auto;
+    }
+
+    button, input[type="text"] {
+      background: rgba(255, 115, 160, 0.16);
+      border: 1px solid rgba(255, 165, 198, 0.38);
+      color: rgba(255, 234, 242, 0.95);
+      padding: 6px 11px;
+      min-height: 32px;
+      border-radius: 999px;
+      font-size: 12px;
+      line-height: 1;
+      outline: none;
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+      transition: background 0.2s, border-color 0.2s, transform 0.15s;
+    }
+
+    button {
+      cursor: pointer;
+    }
+
+    button:hover {
+      background: rgba(255, 115, 160, 0.28);
+      border-color: rgba(255, 190, 220, 0.7);
+    }
+
+    button.active {
+      background: rgba(255, 95, 150, 0.42);
+      border-color: rgba(255, 210, 230, 0.95);
+      box-shadow: 0 0 12px rgba(255, 95, 150, 0.45);
+    }
+
+    button:active {
+      transform: scale(0.96);
+    }
+
+    input[type="text"] {
+      width: 104px;
+      text-align: center;
+      cursor: text;
+    }
+
+    @media (max-width: 600px) {
+      .top-bar {
+        top: calc(8px + env(safe-area-inset-top));
+        gap: 5px;
+      }
+
+      .hud {
+        bottom: calc(10px + env(safe-area-inset-bottom));
+        gap: 6px;
+      }
+
+      button, input[type="text"] {
+        padding: 5px 9px;
+        min-height: 30px;
+        font-size: 11px;
+      }
+
+      input[type="text"] {
+        width: 86px;
+      }
+    }
+
+    #audioInput {
+      display: none;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="scene"></canvas>
+  <audio id="bgAudio" src="song.mp3" autoplay loop preload="auto"></audio>
+  <input id="audioInput" type="file" accept="audio/*" />
+
+  <div class="top-bar">
+    <button class="mode-btn active" data-mode="rose">117 Rose</button>
+    <button class="mode-btn" data-mode="heart">3D Heart</button>
+    <button class="mode-btn" data-mode="ring">Name + Rose</button>
+    <input id="nameInput" type="text" value="Carla" maxlength="24" aria-label="Custom ring name" />
+  </div>
+
+  <div class="hud">
+    <div id="caption" class="caption">A love flower made of “I love you” in 117 languages</div>
+    <div class="controls">
+      <button id="replayBtn">Replay Bloom</button>
+      <button id="rotateBtn">Pause Orbit</button>
+      <button id="zoomBtn">Close-Up</button>
+      <button id="musicBtn">Pause Song</button>
+      <button id="loadAudioBtn">Load MP3</button>
+    </div>
+  </div>
+
+  <script>
+    const PHRASES = [
+      "I Love You", "मैं तुमसे प्यार करता हूँ", "আমি তোমাকে ভালোবাসি", "میں تم سے پیار کرتا ہوں",
+      "Je t'aime", "Te amo", "Eu te amo", "Ti amo", "Ich liebe dich", "愛してる",
+      "사랑합니다", "我爱你", "我愛你", "Я тебя люблю", "أحبك", "Seni seviyorum",
+      "Ik hou van jou", "Kocham cię", "Я тебе кохаю", "Σ' αγαπώ", "Jag älskar dig",
+      "Jeg elsker deg", "Jeg elsker dig", "Rakastan sinua", "Miluji tě", "Szeretlek",
+      "Te iubesc", "Обичам те", "Volim te", "Ljubim te", "Ľúbim ťa", "Ma armastan sind",
+      "Es tevi mīlu", "Aš tave myliu", "Энэ чамд хайртай", "Би чамд хайртай", "मैं तने प्यार करूँ छूँ",
+      "मला तुझ्यावर प्रेम आहे", "હું તને પ્રેમ કરું છું", "ਮੈਂ ਤੈਨੂੰ ਪਿਆਰ ਕਰਦਾ ਹਾਂ", "நான் உன்னை காதலிக்கிறேன்",
+      "నేను నిన్ను ప్రేమిస్తున్నాను", "ನಾನು ನಿನ್ನನ್ನು ಪ್ರೀತಿಸುತ್ತೇನೆ", "ഞാൻ നിന്നെ സ്നേഹിക്കുന്നു",
+      "මම ඔයාට ආදරෙයි", "မင်းကိုချစ်တယ်", "ฉันรักคุณ", "Anh yêu em", "Em yêu anh",
+      "Aku cinta kamu", "Saya cintakan awak", "Mahal kita", "Gihigugma tika", "ຂ້ອຍຮັກເຈົ້າ",
+      "ខ្ញុំស្រឡាញ់អ្នក", "من تو را دوست دارم", "زه تا سره مینه لرم", "Ez te hez dikim",
+      "אני אוהב אותך", "Ես քեզ սիրում եմ", "მე შენ მიყვარხარ", "Mən səni sevirəm",
+      "Men seni sevaman", "Мен сені жаксы көремін", "Мен сени сүйөм", "Men seni söýýärin",
+      "Ndinokuda", "Ngiyakuthanda", "Ke a go rata", "Ndiyathanda", "Nakupenda",
+      "Ina son ki", "Mo nifẹ rẹ", "A hụrụ m gị n'anya", "እወድሃለሁ", "Waan ku jeclahay",
+      "Tiako ianao", "Te quiero", "T'estimo", "Maite zaitut", "Ámote", "Tá grá agam duit",
+      "Rwy'n dy garu di", "Tha gaol agam ort", "Ég elska þig", "Inħobbok", "Të dua",
+      "Те сакам", "Волим те", "Я цябе кахаю", "Mātou te aroha", "Aloha wau iā ʻoe",
+      "Ou te alofa ia te oe", "Ofa atu", "Ua ou alofa ia te oe", "Kua aroha ahau ki a koe",
+      "Gwaa yie", "Aroha ana ahau ki a koe", "Mi amas vin", "Te amo", "Amo-te",
+      "Mwen renmen ou", "Mi lobi yu", "Ndimakukonda", "Ndinokuda", "Ek is lief vir jou",
+      "Rohayhu", "Munayki", "K'achayki", "Ch'ullpachayki", "Awaq k'uyayki",
+      "Nihuwatī", "M'aimi", "Je t'adore", "L'amour", "Amo te", "Ech hunn dech gär"
+    ];
+
+    const canvas = document.getElementById("scene");
+    const ctx = canvas.getContext("2d", { alpha: false });
+
+    let width = 0, height = 0, dpr = 1;
+    let bgGlow = null;
+    let isCloseUp = false;
+
+    function getBaseZoom() {
+      const minSide = Math.min(window.innerWidth || 360, window.innerHeight || 640);
+      return minSide < 520 ? Math.max(0.95, (minSide / 520) * 1.45) : 1.55;
+    }
+
+    function updateGlow() {
+      const cx = width * 0.5;
+      const cy = height * 0.44;
+      const rad = Math.max(width, height) * 0.46;
+      bgGlow = ctx.createRadialGradient(cx, cy, 4, cx, cy, rad);
+      bgGlow.addColorStop(0, "rgba(195, 30, 88, 0.18)");
+      bgGlow.addColorStop(0.55, "rgba(85, 10, 40, 0.06)");
+      bgGlow.addColorStop(1, "rgba(0, 0, 0, 0)");
+    }
+
+    function resize() {
+      dpr = Math.min(window.devicePixelRatio || 1, 1.75);
+      width = window.innerWidth;
+      height = window.innerHeight;
+      canvas.width = Math.floor(width * dpr);
+      canvas.height = Math.floor(height * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      if (!isCloseUp) {
+        targetZoom = getBaseZoom();
+      }
+      updateGlow();
+    }
+
+    let currentMode = "rose";
+    let customName = "Carla";
+    let rotY = 0.45;
+    let rotX = -0.58;
+    let targetRotY = 0.45;
+    let targetRotX = -0.58;
+    let zoom = getBaseZoom();
+    let targetZoom = zoom;
+    let autoRotate = true;
+    let animStart = performance.now();
+    let lastTime = performance.now();
+
+    window.addEventListener("resize", resize);
+    resize();
+
+    // Pointer drag & two-finger pinch zoom
+    let dragging = false;
+    let prevX = 0, prevY = 0;
+    const activeTouches = new Map();
+    let lastPinchDist = null;
+
+    function getPinchDistance() {
+      const pts = Array.from(activeTouches.values());
+      if (pts.length < 2) return null;
+      const dx = pts[0].x - pts[1].x;
+      const dy = pts[0].y - pts[1].y;
+      return Math.hypot(dx, dy);
+    }
+
+    canvas.addEventListener("pointerdown", (e) => {
+      activeTouches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (activeTouches.size >= 2) {
+        dragging = false;
+        lastPinchDist = getPinchDistance();
+      } else {
+        dragging = true;
+        prevX = e.clientX;
+        prevY = e.clientY;
+      }
+    });
+
+    window.addEventListener("pointermove", (e) => {
+      if (activeTouches.has(e.pointerId)) {
+        activeTouches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      }
+      if (activeTouches.size >= 2) {
+        const dist = getPinchDistance();
+        if (dist && lastPinchDist) {
+          const factor = dist / lastPinchDist;
+          targetZoom = Math.max(0.7, Math.min(5.5, targetZoom * factor));
+          lastPinchDist = dist;
+        }
+        return;
+      }
+      if (!dragging) return;
+      targetRotY += (e.clientX - prevX) * 0.0075;
+      targetRotX = Math.max(-1.35, Math.min(0.65, targetRotX + (e.clientY - prevY) * 0.0075));
+      prevX = e.clientX;
+      prevY = e.clientY;
+    });
+
+    function handlePointerEnd(e) {
+      activeTouches.delete(e.pointerId);
+      if (activeTouches.size < 2) {
+        lastPinchDist = null;
+      }
+      if (activeTouches.size === 0) {
+        dragging = false;
+      } else if (activeTouches.size === 1) {
+        const only = Array.from(activeTouches.values())[0];
+        prevX = only.x;
+        prevY = only.y;
+        dragging = true;
+      }
+    }
+
+    window.addEventListener("pointerup", handlePointerEnd);
+    window.addEventListener("pointercancel", handlePointerEnd);
+
+    canvas.addEventListener("wheel", (e) => {
+      e.preventDefault();
+      targetZoom = Math.max(0.7, Math.min(5.5, targetZoom - e.deltaY * 0.0018));
+    }, { passive: false });
+
+    function clamp01(t) {
+      return t < 0 ? 0 : t > 1 ? 1 : t;
+    }
+
+    function easeInOutCubic(t) {
+      t = clamp01(t);
+      return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+    }
+
+    function easeOutCubic(t) {
+      t = clamp01(t);
+      return 1 - Math.pow(1 - t, 3);
+    }
+
+    function evalRosePetal(petalIndex, ring, totalRings, u, v, openAmt, ox = 0, oy = -86, oz = 0, scaleMul = 1) {
+      const rt = ring / (totalRings - 1);
+      const goldenAngle = 2.399963229728653;
+      const centerAngle = petalIndex * goldenAngle + ring * 0.35;
+
+      const crown = Math.sin(Math.pow(u, 0.65) * Math.PI);
+      const notch = u > 0.85 ? (1 - Math.cos(v * Math.PI)) * 0.06 * ((u - 0.85) / 0.15) : 0;
+      const halfAngle = (0.28 + rt * 0.26) * (0.25 + 0.75 * crown);
+      const phi = centerAngle + v * halfAngle;
+
+      const cup = (1 - v * v) * Math.sin(u * Math.PI) * (5 + rt * 13);
+      const lipRoll = Math.pow(u, 2.6) * (2.5 + rt * 9) * openAmt;
+
+      const baseRadius = (3 + rt * 14) * scaleMul;
+      const petalSpan = (18 + rt * 94) * scaleMul;
+
+      const closedTilt = 0.10 + rt * 0.16;
+      const fullTilt = 0.36 + rt * 1.14;
+      const tilt = closedTilt + (fullTilt - closedTilt) * openAmt * (0.2 + 0.8 * Math.pow(u, 0.78));
+
+      const r =
+        baseRadius +
+        Math.sin(tilt) * (u * petalSpan) +
+        (cup * 0.24 - notch * 18) * scaleMul;
+
+      const y =
+        oy +
+        ((1 - u) * (16 - rt * 8) -
+          Math.cos(tilt) * (u * petalSpan) * 0.76 +
+          lipRoll -
+          cup * 0.12) * scaleMul;
+
+      return {
+        x: ox + Math.cos(phi) * r,
+        y,
+        z: oz + Math.sin(phi) * r
+      };
+    }
+
+    function buildRoseItems(ox = 0, oy = -86, oz = 0, scaleMul = 1, includeStem = true, phraseStart = 0) {
+      const items = [];
+      let phraseIdx = phraseStart;
+      const nextPhrase = () => PHRASES[(phraseIdx++) % PHRASES.length];
+
+      const rings = 6;
+      const petalsPerRing = [3, 5, 7, 9, 11, 13];
+      let globalPetal = 0;
+
+      for (let r = 0; r < rings; r++) {
+        const rt = r / (rings - 1);
+        const pCount = petalsPerRing[r];
+
+        for (let p = 0; p < pCount; p++) {
+          const pId = globalPetal++;
+          const uSteps = 5 + r;
+          const vSteps = 3 + Math.floor(r * 0.8);
+
+          for (let iu = 0; iu < uSteps; iu++) {
+            const u = (iu + 0.5) / uSteps;
+            for (let iv = 0; iv < vSteps; iv++) {
+              const v = vSteps === 1 ? 0 : ((iv / (vSteps - 1)) * 2 - 1) * 0.92;
+              const rimBoost = (u > 0.72 || Math.abs(v) > 0.75) ? 1 : 0;
+              if (rimBoost === 0 && ((iu + iv + pId) % 3 === 0)) continue;
+
+              const bud = evalRosePetal(pId, r, rings, u, v, 0.05, ox, oy, oz, scaleMul);
+              const open = evalRosePetal(pId, r, rings, u, v, 1.0, ox, oy, oz, scaleMul);
+
+              const hue = 342 + v * 5 - rt * 4;
+              const sat = 80 - u * 10 + (1 - rt) * 8;
+              const light = 40 + u * 28 + rt * 7;
+
+              items.push({
+                text: nextPhrase(),
+                sx: (Math.random() - 0.5) * 840,
+                sy: (Math.random() - 0.5) * 600,
+                sz: (Math.random() - 0.5) * 640,
+                bx: bud.x, by: bud.y, bz: bud.z,
+                tx: open.x, ty: open.y, tz: open.z,
+                color: `hsl(${hue.toFixed(0)},${sat.toFixed(0)}%,${light.toFixed(0)}%)`,
+                font: `500 ${(7.2 + u * 2.1 + rt * 0.7).toFixed(1)}px "Segoe UI","Noto Sans",sans-serif`,
+                delay: rt * 0.25 + u * 0.1 + Math.random() * 0.06,
+                phase: pId * 0.45 + iu * 0.3,
+                kind: "petal"
+              });
+            }
+          }
+        }
+      }
+
+      if (includeStem) {
+        for (let i = 0; i < 40; i++) {
+          const t = i / 39;
+          const y = (oy + 52) + t * (205 * scaleMul);
+          const cx = ox + Math.sin(t * Math.PI * 0.85) * (13 * scaleMul);
+          const cz = oz + Math.cos(t * Math.PI * 0.55) * (5 * scaleMul) - 4 * scaleMul;
+          const ang = i * 2.1;
+          const x = cx + Math.cos(ang) * (3.2 * scaleMul);
+          const z = cz + Math.sin(ang) * (3.2 * scaleMul);
+
+          items.push({
+            text: nextPhrase(),
+            sx: (Math.random() - 0.5) * 760,
+            sy: (Math.random() - 0.5) * 560,
+            sz: (Math.random() - 0.5) * 560,
+            bx: x, by: y, bz: z,
+            tx: x, ty: y, tz: z,
+            color: `hsl(${126 + (i % 14)},52%,${(38 + t * 14).toFixed(0)}%)`,
+            font: `500 7.2px "Segoe UI","Noto Sans",sans-serif`,
+            delay: 0.14 + t * 0.16,
+            phase: i * 0.4,
+            kind: "stem"
+          });
+        }
+
+        const leaves = [
+          { side: 1, yOff: 140, len: 68, droop: 20 },
+          { side: -1, yOff: 180, len: 60, droop: 24 }
+        ];
+
+        for (const lf of leaves) {
+          for (let i = 0; i < 22; i++) {
+            const u = (i + 0.5) / 22;
+            const v = ((i % 5) - 2) / 2.2;
+            const w = Math.sin(u * Math.PI) * 18 * scaleMul;
+            const x = ox + lf.side * ((8 + u * lf.len) * scaleMul);
+            const y = (oy + lf.yOff * scaleMul) + (-u * 16 + Math.pow(u, 1.8) * lf.droop + v * w * 0.35) * scaleMul;
+            const z = oz + v * w * 0.85;
+
+            items.push({
+              text: nextPhrase(),
+              sx: (Math.random() - 0.5) * 780,
+              sy: (Math.random() - 0.5) * 560,
+              sz: (Math.random() - 0.5) * 580,
+              bx: ox + lf.side * 6 * scaleMul, by: oy + (lf.yOff + 10) * scaleMul, bz: oz,
+              tx: x, ty: y, tz: z,
+              color: `hsl(${124 + (i % 16)},50%,${(37 + u * 16).toFixed(0)}%)`,
+              font: `500 7.2px "Segoe UI","Noto Sans",sans-serif`,
+              delay: 0.2 + u * 0.16,
+              phase: i * 0.55,
+              kind: "leaf"
+            });
+          }
+        }
+      }
+
+      return items;
+    }
+
+    function buildHeart() {
+      const items = [];
+      let idx = 0;
+      const nextWord = () => PHRASES[(idx++) % PHRASES.length];
+      const total = 440;
+
+      for (let i = 0; i < total; i++) {
+        const u = (i / total) * Math.PI * 2;
+        const shell = ((i % 7) / 6);
+        const v = (shell - 0.5) * Math.PI * 0.85;
+        const rScale = 6.2 * (0.45 + 0.55 * Math.sin(shell * Math.PI));
+
+        const hx = 16 * Math.pow(Math.sin(u), 3);
+        const hy = -(13 * Math.cos(u) - 5 * Math.cos(2 * u) - 2 * Math.cos(3 * u) - Math.cos(4 * u));
+        const hz = Math.sin(v) * 9.5 * Math.sin(Math.abs(Math.sin(u)) * Math.PI * 0.5 + 0.25);
+
+        const hue = 338 + shell * 18;
+        const light = 46 + shell * 22;
+
+        items.push({
+          text: nextWord(),
+          sx: (Math.random() - 0.5) * 900,
+          sy: (Math.random() - 0.5) * 650,
+          sz: (Math.random() - 0.5) * 700,
+          bx: hx * rScale * 0.45, by: hy * rScale * 0.45 - 12, bz: hz * rScale * 0.45,
+          tx: hx * rScale, ty: hy * rScale - 12, tz: hz * rScale,
+          color: `hsl(${hue.toFixed(0)},85%,${light.toFixed(0)}%)`,
+          font: `500 ${(7.5 + shell * 2.2).toFixed(1)}px "Segoe UI","Noto Sans",sans-serif`,
+          delay: (i / total) * 0.35,
+          phase: i * 0.25,
+          kind: "heart"
+        });
+      }
+      return items;
+    }
+
+    function buildRingRose() {
+      const base = buildRoseItems(0, -82, 0, 0.92, true, 0);
+      const label = (customName && customName.trim()) ? customName.trim() : "Carla";
+      const ringCount = 56;
+      const radius = 142;
+
+      for (let i = 0; i < ringCount; i++) {
+        const a = (i / ringCount) * Math.PI * 2;
+        const x = Math.cos(a) * radius;
+        const z = Math.sin(a) * radius;
+        const y = -82 + Math.sin(a * 2) * 10;
+
+        base.push({
+          text: `✦ ${label} ✦`,
+          sx: x * 2.2, sy: y - 120, sz: z * 2.2,
+          bx: x * 0.6, by: y, bz: z * 0.6,
+          tx: x, ty: y, tz: z,
+          color: "#ffe4f0",
+          font: `600 9.5px "Segoe UI","Noto Sans",sans-serif`,
+          delay: 0.25 + (i / ringCount) * 0.2,
+          phase: i * 0.35,
+          kind: "ring"
+        });
+      }
+      return base;
+    }
+
+    const modeBuilders = {
+      rose: () => buildRoseItems(0, -86, 0, 1.0, true, 0),
+      heart: buildHeart,
+      ring: buildRingRose
+    };
+
+    const modeCaptions = {
+      rose: "A love flower made of “I love you” in 117 languages",
+      heart: "A beating 3D love heart in 117 languages",
+      ring: () => `3D love rose with orbiting “${(customName || "Carla").trim()}” halo`
+    };
+
+    let activeItems = modeBuilders.rose();
+    let projPool = [];
+
+    function rebuildPool() {
+      projPool = activeItems.map((p) => ({
+        text: p.text,
+        x: 0,
+        y: 0,
+        z: 0,
+        color: p.color,
+        font: p.font,
+        alpha: 1
+      }));
+    }
+    rebuildPool();
+
+    function setMode(mode) {
+      currentMode = mode;
+      activeItems = modeBuilders[mode]();
+      rebuildPool();
+      animStart = performance.now();
+
+      document.querySelectorAll(".mode-btn").forEach((btn) => {
+        btn.classList.toggle("active", btn.dataset.mode === mode);
+      });
+
+      const cap = modeCaptions[mode];
+      document.getElementById("caption").textContent = typeof cap === "function" ? cap() : cap;
+    }
+
+    function render(now) {
+      const dt = Math.min(0.05, (now - lastTime) / 1000);
+      lastTime = now;
+      const elapsed = (now - animStart) / 1000;
+
+      if (autoRotate && !dragging && activeTouches.size < 2) {
+        targetRotY += dt * 0.24;
+      }
+
+      const smooth = 1 - Math.exp(-dt * 9);
+      rotY += (targetRotY - rotY) * smooth;
+      rotX += (targetRotX - rotX) * smooth;
+      zoom += (targetZoom - zoom) * smooth;
+
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = "#000";
+      ctx.fillRect(0, 0, width, height);
+      if (bgGlow) {
+        ctx.fillStyle = bgGlow;
+        ctx.fillRect(0, 0, width, height);
+      }
+
+      const cosY = Math.cos(rotY);
+      const sinY = Math.sin(rotY);
+      const cosX = Math.cos(rotX);
+      const sinX = Math.sin(rotX);
+
+      const fov = 590 * zoom;
+      const camDist = 520;
+      const cx = width * 0.5;
+      const cy = height * 0.53;
+
+      const heartBeat = currentMode === "heart"
+        ? 1 + Math.pow(Math.max(0, Math.sin(now * 0.0042)), 4) * 0.11
+        : 1;
+
+      let count = 0;
+
+      for (let i = 0; i < activeItems.length; i++) {
+        const p = activeItems[i];
+        const gatherT = easeInOutCubic((elapsed - p.delay) / 2.0);
+        const bloomT = easeOutCubic((elapsed - 2.0 - p.delay * 1.25) / 3.0);
+
+        const gx = p.sx + (p.bx - p.sx) * gatherT;
+        const gy = p.sy + (p.by - p.sy) * gatherT;
+        const gz = p.sz + (p.bz - p.sz) * gatherT;
+
+        const sway = Math.sin(now * 0.0014 + p.phase) * 1.0 * bloomT;
+        let x = gx + (p.tx - gx) * bloomT + sway * 0.35;
+        let y = gy + (p.ty - gy) * bloomT + sway * 0.45;
+        let z = gz + (p.tz - gz) * bloomT;
+
+        if (p.kind === "heart") {
+          x *= heartBeat;
+          y *= heartBeat;
+          z *= heartBeat;
+        }
+
+        const x1 = x * cosY - z * sinY;
+        const z1 = z * cosY + x * sinY;
+        const y1 = y * cosX - z1 * sinX;
+        const z2 = z1 * cosX + y * sinX;
+
+        const denom = camDist + z2;
+        if (denom <= 20) continue;
+
+        const scale = fov / denom;
+        const slot = projPool[count++];
+        slot.x = cx + x1 * scale;
+        slot.y = cy + y1 * scale;
+        slot.z = z2;
+        slot.color = p.color;
+        slot.font = p.font;
+        slot.alpha = clamp01(0.3 + scale * 0.7);
+      }
+
+      const visible = projPool.slice(0, count);
+      visible.sort((a, b) => b.z - a.z);
+
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+
+      let curFont = "";
+      let curColor = "";
+
+      for (let i = 0; i < visible.length; i++) {
+        const item = visible[i];
+        if (item.font !== curFont) {
+          ctx.font = item.font;
+          curFont = item.font;
+        }
+        if (item.color !== curColor) {
+          ctx.fillStyle = item.color;
+          curColor = item.color;
+        }
+        ctx.globalAlpha = item.alpha;
+        ctx.fillText(item.text, item.x, item.y);
+      }
+
+      requestAnimationFrame(render);
+    }
+
+    // Mode & name controls
+    document.querySelectorAll(".mode-btn").forEach((btn) => {
+      btn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        setMode(btn.dataset.mode);
+      });
+    });
+
+    const nameInput = document.getElementById("nameInput");
+    nameInput.addEventListener("input", (e) => {
+      customName = e.target.value;
+      if (currentMode === "ring") {
+        setMode("ring");
+      }
+    });
+    nameInput.addEventListener("pointerdown", (e) => e.stopPropagation());
+
+    document.getElementById("replayBtn").addEventListener("click", () => {
+      animStart = performance.now();
+    });
+
+    const rotateBtn = document.getElementById("rotateBtn");
+    rotateBtn.addEventListener("click", () => {
+      autoRotate = !autoRotate;
+      rotateBtn.textContent = autoRotate ? "Pause Orbit" : "Resume Orbit";
+    });
+
+    const zoomBtn = document.getElementById("zoomBtn");
+    zoomBtn.addEventListener("click", () => {
+      isCloseUp = !isCloseUp;
+      targetZoom = isCloseUp ? 3.4 : getBaseZoom();
+      targetRotX = isCloseUp ? -0.88 : -0.58;
+      zoomBtn.textContent = isCloseUp ? "Full View" : "Close-Up";
+    });
+
+    // Autoplay audio logic
+    const bgAudio = document.getElementById("bgAudio");
+    const musicBtn = document.getElementById("musicBtn");
+    const loadAudioBtn = document.getElementById("loadAudioBtn");
+    const audioInput = document.getElementById("audioInput");
+
+    function updateMusicLabel() {
+      musicBtn.textContent = bgAudio.paused ? "Play Song" : "Pause Song";
+    }
+
+    function tryAutoPlay() {
+      bgAudio.play().then(() => {
+        updateMusicLabel();
+        removeUnlockListeners();
+      }).catch(() => {
+        updateMusicLabel();
+      });
+    }
+
+    function unlockOnInteraction() {
+      bgAudio.play().then(() => {
+        updateMusicLabel();
+        removeUnlockListeners();
+      }).catch(() => {});
+    }
+
+    function removeUnlockListeners() {
+      window.removeEventListener("pointerdown", unlockOnInteraction);
+      window.removeEventListener("keydown", unlockOnInteraction);
+      window.removeEventListener("touchstart", unlockOnInteraction);
+    }
+
+    window.addEventListener("pointerdown", unlockOnInteraction);
+    window.addEventListener("keydown", unlockOnInteraction);
+    window.addEventListener("touchstart", unlockOnInteraction);
+    window.addEventListener("load", tryAutoPlay);
+
+    musicBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      if (bgAudio.paused) {
+        bgAudio.play().catch(() => audioInput.click());
+      } else {
+        bgAudio.pause();
+      }
+      updateMusicLabel();
+    });
+
+    loadAudioBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      audioInput.click();
+    });
+
+    audioInput.addEventListener("change", (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      bgAudio.src = URL.createObjectURL(file);
+      bgAudio.play().catch(() => {});
+      updateMusicLabel();
+    });
+
+    bgAudio.addEventListener("play", updateMusicLabel);
+    bgAudio.addEventListener("pause", updateMusicLabel);
+
+    requestAnimationFrame(render);
+  </script>
+</body>
+</html>
